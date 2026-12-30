@@ -1,0 +1,526 @@
+generator client {
+  provider        = "prisma-client-js"
+  // Load relations with SQL joins: far fewer database round trips per request.
+  previewFeatures = ["relationJoins"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  WORKER
+  CLIENT
+  CUSTODIAN
+}
+
+enum BuildingType {
+  ROOFING
+  HVAC
+  BOTH
+}
+
+enum ClientServices {
+  ROOFING
+  HVAC
+  BOTH
+}
+
+enum ClientPortalStatus {
+  ACTIVE
+  INVITED
+  NOT_SETUP
+}
+
+enum HvacScheduleFrequency {
+  MONTHLY
+  QUARTERLY
+  SEMIANNUAL
+  ANNUAL
+}
+
+enum HvacScheduleStatus {
+  ACTIVE
+  STOPPED
+}
+
+enum JobType {
+  LEAK
+  ROOFING_PM
+  HVAC_PM
+  CUSTOM
+}
+
+enum JobStatus {
+  NEW
+  IN_PROGRESS
+  NEEDS_APPROVAL
+  COMPLETED
+  CANCELLED_BY_WORKER
+}
+
+enum JobPhotoCategory {
+  REPORT
+  WORK
+}
+
+enum JobSource {
+  ADMIN
+  TEAM
+  CUSTODIAN
+  SYSTEM
+}
+
+enum ApprovalDecision {
+  APPROVED
+  COMPLETED
+  DECLINED
+}
+
+model Client {
+  id           String             @id @default(uuid())
+  name         String
+  address      String?
+  contactName  String?
+  email        String?
+  phone        String?
+  services     ClientServices     @default(ROOFING)
+  portalStatus ClientPortalStatus @default(NOT_SETUP)
+  archivedAt   DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  users             User[]
+  buildings         Building[]
+  jobs              Job[]
+  portalInvitations ClientPortalInvitation[]
+}
+
+model ClientPortalInvitation {
+  id          String    @id @default(uuid())
+  clientId    String
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  email       String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  @@index([clientId])
+  @@index([email])
+  @@index([expiresAt])
+}
+
+model User {
+  id                 String          @id @default(uuid())
+  username           String          @unique
+  email              String?         @unique
+  passwordHash       String
+  role               Role
+  name               String
+  firstName          String?
+  lastName           String?
+  phone              String?
+  clientId           String?
+  client             Client?         @relation(fields: [clientId], references: [id])
+  disabledAt         DateTime?
+  skills             String?         @default("Roofing")
+  availabilityStatus String          @default("On duty")
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  sessions           Session[]
+  jobAssignments     JobAssignment[]
+  managerJobs        Job[]            @relation("JobManager")
+  approvalDecisions  JobApproval[]
+  notifications      Notification[]
+
+  @@index([clientId])
+}
+
+model TeamInvitation {
+  id          String    @id @default(uuid())
+  name        String
+  email       String
+  role        Role
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  @@index([email])
+  @@index([expiresAt])
+}
+
+model Session {
+  id                String    @id @default(uuid())
+  tokenHash         String    @unique
+  userId            String
+  user              User      @relation(fields: [userId], references: [id])
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  previousTokenHash String?
+  ipAddress         String?
+  userAgent         String?
+  lastUsedAt        DateTime?
+  createdAt         DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@index([previousTokenHash])
+}
+
+model Building {
+  id         String       @id @default(uuid())
+  clientId   String?
+  client     Client?      @relation(fields: [clientId], references: [id])
+  name       String
+  address    String?
+  type       BuildingType
+  archivedAt DateTime?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  roofSections        RoofSection[]
+  hvacUnits           HvacUnit[]
+  jobs                Job[]
+  roofDiagram         BuildingRoofDiagram?
+  roofDiagramVersions BuildingRoofDiagramVersion[]
+  images              BuildingImage[]
+
+  @@index([clientId])
+}
+
+model BuildingImage {
+  id         String   @id @default(uuid())
+  buildingId String
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  filename   String
+  mimeType   String
+  size       Int
+  storageKey String?  @unique
+  data       Bytes?   @db.ByteA
+  createdAt  DateTime @default(now())
+
+  @@index([buildingId, createdAt])
+}
+
+model BuildingRoofDiagram {
+  id         String   @id @default(uuid())
+  buildingId String   @unique
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  filename   String
+  mimeType   String
+  size       Int
+  storageKey String?  @unique
+  data       Bytes?   @db.ByteA
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model BuildingRoofDiagramVersion {
+  id         String   @id @default(uuid())
+  buildingId String
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  filename   String
+  mimeType   String
+  size       Int
+  storageKey String?  @unique
+  data       Bytes?   @db.ByteA
+  replacedAt DateTime @default(now())
+
+  @@index([buildingId, replacedAt])
+}
+
+model RoofSection {
+  id             String    @id @default(uuid())
+  buildingId     String
+  building       Building  @relation(fields: [buildingId], references: [id])
+  label          String
+  squareFeet     Decimal?  @db.Decimal(14, 2)
+  membrane       String?
+  profile        String?
+  deck           String?
+  insulation     String?
+  coping         String?
+  wallType       String?
+  installYear    Int?
+  lifeExpectancy Int?
+  condition      String?
+  warranty       Boolean?
+  notes          String?
+  archivedAt     DateTime?
+
+  leakReports LeakReportDetails[]
+  roofingPms  RoofingPmDetails[]
+
+  @@unique([buildingId, label])
+}
+
+model HvacUnit {
+  id              String         @id @default(uuid())
+  buildingId      String
+  building        Building       @relation(fields: [buildingId], references: [id])
+  name            String
+  location        String?
+  equipmentType   String?
+  furnaceType     String?
+  maintenancePlan String?
+  notes           String?
+  archivedAt      DateTime?
+  schedules       HvacSchedule[]
+  pmVisits        HvacPmVisit[]
+
+  @@index([buildingId])
+}
+
+model HvacSchedule {
+  id        String                @id @default(uuid())
+  unitId    String
+  unit      HvacUnit              @relation(fields: [unitId], references: [id])
+  frequency HvacScheduleFrequency
+  nextVisit DateTime              @db.Date
+  endDate   DateTime?             @db.Date
+  status    HvacScheduleStatus    @default(ACTIVE)
+  createdAt DateTime              @default(now())
+  updatedAt DateTime              @updatedAt
+
+  @@index([unitId])
+  @@index([status])
+  @@index([nextVisit])
+}
+
+model JobSequence {
+  type       JobType @id
+  nextNumber Int     @default(1)
+}
+
+model Job {
+  id                     String                   @id @default(uuid())
+  reference              String                   @unique
+  type                   JobType
+  projectName            String
+  buildingId             String?
+  building               Building?                @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  clientId               String?
+  client                 Client?                  @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  status                 JobStatus                @default(NEW)
+  source                 JobSource                @default(ADMIN)
+  custodianSubmissionKey String?                  @unique
+  isAllTeam              Boolean                  @default(true)
+  managerId              String?
+  manager                User?                    @relation("JobManager", fields: [managerId], references: [id], onDelete: SetNull)
+  reporterName           String
+  reporterRole           String
+  reporterInitials       String
+  description            String
+  workNote               String                   @default("")
+  createdById            String?
+  createdByName          String?
+  completedAt            DateTime?
+  completedById          String?
+  completedByName        String?
+  archivedAt             DateTime?
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime                 @updatedAt
+  assignments            JobAssignment[]
+  diary                  JobDiary[]
+  notes                  JobNote[]
+  photos                 JobPhoto[]
+  attachments            JobAttachment[]
+  approvalDecisions      JobApproval[]
+  leakDetails            LeakReportDetails?
+  roofingPmDetails       RoofingPmDetails?
+  hvacPmVisit            HvacPmVisit?
+  customDetails          CustomAssignmentDetails?
+
+  @@index([type])
+  @@index([status])
+  @@index([buildingId])
+  @@index([clientId])
+  @@index([archivedAt])
+  @@index([createdAt])
+  @@index([isAllTeam])
+  @@index([managerId])
+}
+
+model JobAssignment {
+  jobId      String
+  job        Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  assignedAt DateTime @default(now())
+
+  @@id([jobId, userId])
+  @@unique([jobId])
+  @@index([userId])
+}
+
+model JobDiary {
+  id        String   @id @default(uuid())
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  author    String
+  text      String
+  color     String   @default("slate")
+  eventType String   @default("NOTE")
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([jobId, createdAt])
+  @@index([eventType, createdAt])
+}
+
+model JobNote {
+  id        String    @id @default(uuid())
+  jobId     String
+  job       Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  authorId  String?
+  author    String
+  text      String
+  editedAt  DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([jobId, createdAt])
+}
+
+model JobPhoto {
+  id                 String           @id @default(uuid())
+  jobId              String
+  job                Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  filename           String
+  mimeType           String
+  category           JobPhotoCategory @default(REPORT)
+  custodianUploadKey String?          @unique
+  size               Int
+  storageKey       String?          @unique
+  data             Bytes?           @db.ByteA
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@index([jobId, createdAt])
+}
+
+model JobAttachment {
+  id             String           @id @default(uuid())
+  jobId          String
+  job            Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  filename       String
+  mimeType       String
+  category       JobPhotoCategory @default(WORK)
+  size           Int
+  storageKey       String?          @unique
+  data             Bytes?           @db.ByteA
+  uploadedById   String?
+  uploadedByName String
+  createdAt      DateTime         @default(now())
+
+  @@index([jobId, createdAt])
+}
+
+model LeakReportDetails {
+  id                String       @id @default(uuid())
+  jobId             String       @unique
+  job               Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  roofSectionId     String?
+  roofSection       RoofSection? @relation(fields: [roofSectionId], references: [id], onDelete: SetNull)
+  reporterFirstName String?
+  reporterLastName  String?
+  reporterPhone     String?
+  reporterEmail     String?
+  severity          String?
+  originalLocked    Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+
+  @@index([roofSectionId])
+}
+
+model RoofingPmDetails {
+  id                 String       @id @default(uuid())
+  jobId              String       @unique
+  job                Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  roofSectionId      String?
+  roofSection        RoofSection? @relation(fields: [roofSectionId], references: [id], onDelete: SetNull)
+  inspectionDate     DateTime?    @db.Date
+  inspectorName      String
+  weather            String?
+  roofConditions     Json?
+  flashingConditions Json?
+  wallConditions     Json?
+  copingConditions   Json?
+  drainConditions    Json?
+  comments           String?
+  repairsMade        String?
+  repairsCount       Int          @default(0)
+  imported           Boolean      @default(false)
+  createdAt          DateTime     @default(now())
+
+  @@unique([roofSectionId])
+  @@index([roofSectionId, inspectionDate])
+}
+
+model HvacPmVisit {
+  id                      String    @id @default(uuid())
+  jobId                   String    @unique
+  job                     Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  hvacUnitId              String?
+  hvacUnit                HvacUnit? @relation(fields: [hvacUnitId], references: [id], onDelete: SetNull)
+  visitDate               DateTime? @db.Date
+  technicianName          String?
+  furnaceTypeSnapshot     String?
+  maintenancePlanSnapshot String?
+  checklist               Json?
+  comments                String?
+  createdAt               DateTime  @default(now())
+
+  @@index([hvacUnitId, visitDate])
+}
+
+model CustomAssignmentDetails {
+  id          String   @id @default(uuid())
+  jobId       String   @unique
+  job         Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  createdAt   DateTime @default(now())
+}
+
+model JobApproval {
+  id            String           @id @default(uuid())
+  jobId         String
+  job           Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  decision      ApprovalDecision
+  note          String?
+  decidedById   String
+  decidedBy     User             @relation(fields: [decidedById], references: [id], onDelete: Restrict)
+  decidedByName String
+  createdAt     DateTime         @default(now())
+
+  @@index([jobId, createdAt])
+  @@index([decision, createdAt])
+  @@index([decidedById])
+}
+
+model Notification {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type       String
+  title      String
+  message    String
+  link       String?
+  entityType String?
+  entityId   String?
+  metadata   Json?
+  readAt     DateTime?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, readAt, createdAt(sort: Desc)])
+}
