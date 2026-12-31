@@ -186,14 +186,16 @@ export class BuildingsService {
     }
 
     const where: Prisma.BuildingWhereInput = {};
-    if (user.role === Role.MANAGER || user.role === Role.CLIENT) {
+    if (user.role === Role.CLIENT) {
       if (!user.clientId) throw new ForbiddenException('This account is not linked to a client profile.');
       where.clientId = user.clientId;
       where.archivedAt = null;
-    } else if (requestedStatus === 'active') {
+    } else if (user.role === Role.ADMIN) {
+      if (requestedStatus === 'active') where.archivedAt = null;
+      else if (requestedStatus === 'archived') where.archivedAt = { not: null };
+    } else {
+      // Team users can read active operational buildings only.
       where.archivedAt = null;
-    } else if (requestedStatus === 'archived') {
-      where.archivedAt = { not: null };
     }
 
     const search = query.search?.trim();
@@ -228,10 +230,10 @@ export class BuildingsService {
 
   async findOne(id: string, user: AuthenticatedUser) {
     const where: Prisma.BuildingWhereInput = { id };
-    if (user.role === Role.MANAGER || user.role === Role.CLIENT) {
+    if (user.role !== Role.ADMIN) where.archivedAt = null;
+    if (user.role === Role.CLIENT) {
       if (!user.clientId) throw new NotFoundException('Building not found.');
       where.clientId = user.clientId;
-      where.archivedAt = null;
     }
 
     const building = await this.prisma.building.findFirst({ where, include: buildingRelations });

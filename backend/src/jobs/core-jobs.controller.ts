@@ -124,8 +124,8 @@ export class CoreJobsController {
   }
 
   @Patch(':reference/assignments')
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Assign multiple active workers or explicitly move a job to All Team' })
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @ApiOperation({ summary: 'Assign one or more active Workers or explicitly move a job to All Team' })
   assign(
     @Param('reference') reference: string,
     @Body() body: Record<string, unknown>,

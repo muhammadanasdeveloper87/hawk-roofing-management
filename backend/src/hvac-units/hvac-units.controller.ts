@@ -29,7 +29,7 @@ export class HvacUnitsController {
   ) {}
 
   @Get()
-  @Roles(Role.ADMIN, Role.MANAGER, Role.CLIENT)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.WORKER, Role.CLIENT)
   @ApiOperation({ summary: 'List HVAC units visible to the signed-in user' })
   list(
     @CurrentUser() user: AuthenticatedUser,
@@ -39,7 +39,7 @@ export class HvacUnitsController {
   }
 
   @Get(':id')
-  @Roles(Role.ADMIN, Role.MANAGER, Role.CLIENT)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.WORKER, Role.CLIENT)
   @ApiOperation({ summary: 'Get one HVAC unit' })
   findOne(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.hvacUnitsService.findOne(id, user);

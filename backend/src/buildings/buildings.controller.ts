@@ -40,7 +40,7 @@ export class BuildingsController {
   constructor(@Inject(BuildingsService) private readonly buildingsService: BuildingsService) {}
 
   @Get()
-  @Roles(Role.ADMIN, Role.MANAGER, Role.CLIENT)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.WORKER, Role.CLIENT)
   @ApiOperation({ summary: 'List buildings visible to the signed-in user' })
   list(
     @CurrentUser() user: AuthenticatedUser,
@@ -50,7 +50,7 @@ export class BuildingsController {
   }
 
   @Get(':id')
-  @Roles(Role.ADMIN, Role.MANAGER, Role.CLIENT)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.WORKER, Role.CLIENT)
   @ApiOperation({ summary: 'Get a building and its recorded roof sections' })
   findOne(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.buildingsService.findOne(id, user);
@@ -84,7 +84,7 @@ export class BuildingsController {
   }
 
   @Get(':id/images/:imageId/content')
-  @Roles(Role.ADMIN, Role.MANAGER, Role.CLIENT, Role.CUSTODIAN)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.WORKER, Role.CLIENT, Role.CUSTODIAN)
   async imageContent(@Param('id') id: string, @Param('imageId') imageId: string, @CurrentUser() user: AuthenticatedUser, @Res() response: any) {
     const image = await this.buildingsService.getImageContent(id, imageId, user);
     response.setHeader('Content-Type', image.mimeType);

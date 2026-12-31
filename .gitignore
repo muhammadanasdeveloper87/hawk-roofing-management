@@ -14,7 +14,10 @@ dist/
 
 team-app/.env
 team-app/.env*
+!team-app/.env.example
 team-app/node_modules/
+team-app/.expo/
+team-app/.expo*/
 
 # Local system files and migration scratch
 .DS_Store

@@ -9,8 +9,18 @@ import { PlusJakartaSans_600SemiBold } from "@expo-google-fonts/plus-jakarta-san
 import { PlusJakartaSans_700Bold } from "@expo-google-fonts/plus-jakarta-sans/700Bold";
 import { PlusJakartaSans_800ExtraBold } from "@expo-google-fonts/plus-jakarta-sans/800ExtraBold";
 import Feather from "@expo/vector-icons/Feather";
+import AppLoading from "./src/components/AppLoading";
+import { AuthProvider, useAuth } from "./src/context/AuthContext";
 import LoginScreen from "./src/screens/LoginScreen";
+import TeamAppShell from "./src/navigation/TeamAppShell";
 import { colors } from "./src/theme";
+
+function AppContent() {
+  const { status, login } = useAuth();
+  if (status === "restoring") return <AppLoading message="Restoring your secure session…" />;
+  if (status === "signedOut") return <><StatusBar style="light" /><LoginScreen onLogin={login} /></>;
+  return <><StatusBar style="dark" /><TeamAppShell /></>;
+}
 
 export default function App() {
   const [loaded, error] = useFonts({
@@ -22,12 +32,11 @@ export default function App() {
     ...Feather.font,
   });
 
-  if (!loaded && !error) return <View style={{ flex: 1, backgroundColor: colors.brand }} />;
+  if (!loaded && !error) return <View style={{ flex: 1, backgroundColor: colors.screenBg }} />;
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
-      <LoginScreen />
+      <AuthProvider><AppContent /></AuthProvider>
     </SafeAreaProvider>
   );
 }

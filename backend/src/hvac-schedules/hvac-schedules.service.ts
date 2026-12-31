@@ -124,7 +124,7 @@ export class HvacSchedulesService {
   }
 
   private accessWhere(user: AuthenticatedUser): Prisma.HvacScheduleWhereInput {
-    if (user.role !== Role.MANAGER && user.role !== Role.CLIENT) return {};
+    if (user.role !== Role.CLIENT) return {};
     if (!user.clientId) {
       throw new ForbiddenException('This account is not linked to a client profile.');
     }

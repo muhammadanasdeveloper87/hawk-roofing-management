@@ -161,8 +161,7 @@ export class CoreJobsService {
   }
 
   private accessWhere(actor: AuthenticatedUser): Prisma.JobWhereInput {
-    if (actor.role === Role.ADMIN) return {};
-    if (actor.role === Role.MANAGER) return { OR: [{ managerId: null }, { managerId: actor.id }] };
+    if (actor.role === Role.ADMIN || actor.role === Role.MANAGER) return {};
     if (actor.role !== Role.WORKER) throw new ForbiddenException('This account cannot access team jobs.');
     return {
       OR: [
@@ -183,9 +182,6 @@ export class CoreJobsService {
     if (!job) throw new NotFoundException('Job not found.');
     if (actor.role === Role.WORKER && !job.isAllTeam && !job.assignments.some((entry) => entry.userId === actor.id)) {
       throw new ForbiddenException('You no longer have access to this job.');
-    }
-    if (actor.role === Role.MANAGER && job.managerId && job.managerId !== actor.id) {
-      throw new ForbiddenException('This job has already been claimed by another Manager.');
     }
     if (actor.role !== Role.ADMIN && actor.role !== Role.MANAGER && actor.role !== Role.WORKER) {
       throw new ForbiddenException('You do not have access to this job.');
@@ -319,12 +315,12 @@ export class CoreJobsService {
     }
     const ids = [...new Set(value as string[])];
     if (!ids.length) return [];
-    if (ids.length > 1) throw new BadRequestException('A job can be assigned to only one Technician at a time.');
+    if (ids.length > 100) throw new BadRequestException('A job can be assigned to at most 100 Workers.');
     const active = await this.prisma.user.findMany({
       where: { id: { in: ids }, role: Role.WORKER, disabledAt: null },
       select: { id: true },
     });
-    if (active.length !== ids.length) throw new BadRequestException('Select active Technician accounts only.');
+    if (active.length !== ids.length) throw new BadRequestException('Select active Worker accounts only.');
     return ids;
   }
 
@@ -836,14 +832,14 @@ export class CoreJobsService {
   }
 
   async assign(reference: string, body: Record<string, unknown>, actor: AuthenticatedUser) {
-    if (actor.role !== Role.ADMIN) {
-      throw new ForbiddenException('Only Admin can directly assign or transfer a Technician. Managers and Technicians claim jobs from the shared queue.');
+    if (actor.role !== Role.ADMIN && actor.role !== Role.MANAGER) {
+      throw new ForbiddenException('Only Admin or Manager can assign Workers or move a job to All Team.');
     }
     const job = await this.getJob(reference, actor, false);
     const allTeam = body.allTeam === true || body.assignment === 'ALL_TEAM';
     const rawIds = body.teamMemberIds ?? body.assignedUserIds ?? (body.teamMemberId ? [body.teamMemberId] : []);
     const ids = allTeam ? [] : await this.validateWorkers(rawIds);
-    if (!allTeam && ids.length !== 1) throw new BadRequestException('Choose All Team or exactly one active Technician.');
+    if (!allTeam && ids.length === 0) throw new BadRequestException('Choose at least one active Worker, or move the job to All Team.');
 
     const oldIds = job.assignments.map((entry) => entry.user.id);
     const oldNames = job.assignments.map((entry) => entry.user.name);

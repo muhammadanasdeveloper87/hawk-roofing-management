@@ -29,7 +29,7 @@ export class HvacSchedulesController {
   ) {}
 
   @Get()
-  @Roles(Role.ADMIN, Role.MANAGER, Role.CLIENT)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.WORKER, Role.CLIENT)
   @ApiOperation({ summary: 'List HVAC schedules visible to the signed-in user' })
   list(
     @CurrentUser() user: AuthenticatedUser,
@@ -39,36 +39,36 @@ export class HvacSchedulesController {
   }
 
   @Get(':id')
-  @Roles(Role.ADMIN, Role.MANAGER, Role.CLIENT)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.WORKER, Role.CLIENT)
   @ApiOperation({ summary: 'Get one HVAC schedule' })
   findOne(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.hvacSchedulesService.findOne(id, user);
   }
 
   @Post()
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Create an HVAC recurring schedule (Admin only)' })
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @ApiOperation({ summary: 'Create an HVAC recurring schedule (Admin or Manager)' })
   create(@Body() body: Record<string, unknown>) {
     return this.hvacSchedulesService.create(body);
   }
 
   @Patch(':id')
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Update an HVAC recurring schedule (Admin only)' })
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @ApiOperation({ summary: 'Update an HVAC recurring schedule (Admin or Manager)' })
   update(@Param('id') id: string, @Body() body: Record<string, unknown>) {
     return this.hvacSchedulesService.update(id, body);
   }
 
   @Patch(':id/stop')
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Stop an active HVAC schedule (Admin only)' })
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @ApiOperation({ summary: 'Stop an active HVAC schedule (Admin or Manager)' })
   stop(@Param('id') id: string) {
     return this.hvacSchedulesService.stop(id);
   }
 
   @Patch(':id/resume')
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Resume a stopped HVAC schedule (Admin only)' })
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @ApiOperation({ summary: 'Resume a stopped HVAC schedule (Admin or Manager)' })
   resume(@Param('id') id: string) {
     return this.hvacSchedulesService.resume(id);
   }

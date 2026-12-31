@@ -357,7 +357,6 @@ model JobAssignment {
   assignedAt DateTime @default(now())
 
   @@id([jobId, userId])
-  @@unique([jobId])
   @@index([userId])
 }
 

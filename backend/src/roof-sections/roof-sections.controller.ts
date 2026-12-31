@@ -29,7 +29,7 @@ export class RoofSectionsController {
   ) {}
 
   @Get()
-  @Roles(Role.ADMIN, Role.MANAGER, Role.CLIENT)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.WORKER, Role.CLIENT)
   @ApiOperation({ summary: 'List roof sections visible to the signed-in user' })
   list(
     @CurrentUser() user: AuthenticatedUser,
@@ -39,7 +39,7 @@ export class RoofSectionsController {
   }
 
   @Get(':id')
-  @Roles(Role.ADMIN, Role.MANAGER, Role.CLIENT)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.WORKER, Role.CLIENT)
   @ApiOperation({ summary: 'Get one roof section' })
   findOne(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.roofSectionsService.findOne(id, user);

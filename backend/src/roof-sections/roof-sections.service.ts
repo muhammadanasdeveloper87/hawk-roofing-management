@@ -165,7 +165,7 @@ export class RoofSectionsService {
     const where: Prisma.RoofSectionWhereInput = {};
     const buildingWhere: Prisma.BuildingWhereInput = { archivedAt: null };
 
-    if (user.role === Role.MANAGER || user.role === Role.CLIENT) {
+    if (user.role === Role.CLIENT) {
       if (!user.clientId) {
         throw new ForbiddenException('This account is not linked to a client profile.');
       }
@@ -230,9 +230,9 @@ export class RoofSectionsService {
       id,
       building: { is: { archivedAt: null } },
     };
-    if (user.role === Role.MANAGER || user.role === Role.CLIENT) {
+    if (user.role !== Role.ADMIN) where.archivedAt = null;
+    if (user.role === Role.CLIENT) {
       if (!user.clientId) throw new NotFoundException('Roof section not found.');
-      where.archivedAt = null;
       where.building = { is: { archivedAt: null, clientId: user.clientId } };
     }
 
