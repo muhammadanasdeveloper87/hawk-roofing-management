@@ -58,6 +58,13 @@ export class CoreJobsController {
     return this.jobs.list(query, actor);
   }
 
+  @Get('home-summary')
+  @Roles(Role.MANAGER, Role.WORKER)
+  @ApiOperation({ summary: 'Get role-scoped Team App home counts and recent activity' })
+  homeSummary(@Query('trade') trade: string | undefined, @CurrentUser() actor: AuthenticatedUser) {
+    return this.jobs.getHomeSummary(actor, trade);
+  }
+
   @Get(':reference')
   @Roles(Role.ADMIN, Role.MANAGER, Role.WORKER)
   @ApiOperation({ summary: 'Get one job after role and assignment access checks' })

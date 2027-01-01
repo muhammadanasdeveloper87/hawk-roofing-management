@@ -122,7 +122,7 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
         </View>
 
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
-          <Feather name="shield-check" size={14} color={colors.textMuted} />
+          <Feather name="shield" size={14} color={colors.textMuted} />
           <Text style={styles.footerText}>Your session is stored securely on this device</Text>
         </View>
       </ScrollView>

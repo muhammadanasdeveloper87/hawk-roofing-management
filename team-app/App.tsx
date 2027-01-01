@@ -19,7 +19,7 @@ function AppContent() {
   const { status, login } = useAuth();
   if (status === "restoring") return <AppLoading message="Restoring your secure session…" />;
   if (status === "signedOut") return <><StatusBar style="light" /><LoginScreen onLogin={login} /></>;
-  return <><StatusBar style="dark" /><TeamAppShell /></>;
+  return <TeamAppShell />;
 }
 
 export default function App() {

@@ -201,6 +201,8 @@ export class CoreJobsService {
       projectName: job.projectName,
       buildingId: job.buildingId,
       clientId: job.clientId,
+      sectionId: job.leakDetails?.roofSectionId ?? job.roofingPmDetails?.roofSectionId ?? job.hvacPmVisit?.hvacUnitId ?? null,
+      sectionName: job.leakDetails?.roofSection?.label ?? job.roofingPmDetails?.roofSection?.label ?? job.hvacPmVisit?.hvacUnit?.name ?? null,
       location,
       building: job.building,
       client: job.client?.name ?? '',
@@ -346,6 +348,98 @@ export class CoreJobsService {
     return unit;
   }
 
+  async getHomeSummary(actor: AuthenticatedUser, tradeInput?: string) {
+    if (actor.role !== Role.MANAGER && actor.role !== Role.WORKER) {
+      throw new ForbiddenException('Only Managers and Workers can access the Team App dashboard.');
+    }
+
+    const trade = (tradeInput || 'ROOFING').toUpperCase();
+    if (trade !== 'ROOFING' && trade !== 'HVAC') {
+      throw new BadRequestException('trade must be ROOFING or HVAC.');
+    }
+
+    // Custom Assignments are intentionally included in both trade views because
+    // they are general field tasks and are not bound to a single trade in V1.
+    const tradeWhere: Prisma.JobWhereInput = trade === 'ROOFING'
+      ? { type: { in: [JobType.LEAK, JobType.ROOFING_PM, JobType.CUSTOM] } }
+      : { type: { in: [JobType.HVAC_PM, JobType.CUSTOM] } };
+    const activeStatuses = [JobStatus.NEW, JobStatus.IN_PROGRESS, JobStatus.NEEDS_APPROVAL];
+    const visibleAllWhere: Prisma.JobWhereInput = {
+      AND: [this.accessWhere(actor), { archivedAt: null }, tradeWhere],
+    };
+    const visibleActiveWhere: Prisma.JobWhereInput = {
+      AND: [visibleAllWhere, { status: { in: activeStatuses } }],
+    };
+
+    const recentEntriesPromise = this.prisma.jobDiary.findMany({
+      where: {
+        job: {
+          is: {
+            AND: [this.accessWhere(actor), { archivedAt: null }, tradeWhere],
+          },
+        },
+      },
+      select: {
+        id: true,
+        author: true,
+        text: true,
+        eventType: true,
+        createdAt: true,
+        job: {
+          select: {
+            reference: true,
+            type: true,
+            projectName: true,
+            building: { select: { name: true } },
+            leakDetails: { select: { roofSection: { select: { label: true } } } },
+            roofingPmDetails: { select: { roofSection: { select: { label: true } } } },
+            hvacPmVisit: { select: { hvacUnit: { select: { name: true } } } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 8,
+    });
+
+    const [counts, recentEntries] = await Promise.all([
+      actor.role === Role.MANAGER
+        ? Promise.all([
+            this.prisma.job.count({ where: visibleActiveWhere }),
+            this.prisma.job.count({ where: { AND: [visibleActiveWhere, { status: JobStatus.IN_PROGRESS }] } }),
+            this.prisma.job.count({ where: { AND: [visibleActiveWhere, { status: JobStatus.NEEDS_APPROVAL }] } }),
+          ]).then(([allJobs, inProgress, needsApproval]) => ({ allJobs, inProgress, needsApproval }))
+        : Promise.all([
+            this.prisma.job.count({ where: { AND: [visibleAllWhere, { status: JobStatus.NEW }] } }),
+            this.prisma.job.count({ where: { AND: [visibleAllWhere, { status: JobStatus.IN_PROGRESS }] } }),
+            this.prisma.job.count({ where: { AND: [visibleAllWhere, { status: JobStatus.COMPLETED }] } }),
+            this.prisma.job.count({ where: visibleActiveWhere }),
+          ]).then(([toDo, inProgress, done, totalAssignments]) => ({ toDo, inProgress, done, totalAssignments })),
+      recentEntriesPromise,
+    ]);
+
+    return {
+      generatedAt: new Date().toISOString(),
+      role: actor.role,
+      trade,
+      counts,
+      recentActivity: recentEntries.map((entry) => ({
+        id: entry.id,
+        reference: entry.job.reference,
+        type: TYPE_LABEL[entry.job.type],
+        projectName: entry.job.projectName,
+        buildingName: entry.job.building?.name ?? null,
+        sectionName: entry.job.leakDetails?.roofSection?.label
+          ?? entry.job.roofingPmDetails?.roofSection?.label
+          ?? entry.job.hvacPmVisit?.hvacUnit?.name
+          ?? null,
+        author: entry.author,
+        text: entry.text,
+        eventType: entry.eventType,
+        timestamp: entry.createdAt.toISOString(),
+      })),
+    };
+  }
+
   async list(query: Record<string, string | undefined>, actor: AuthenticatedUser) {
     const page = Number(query.page || 1);
     const limit = Number(query.limit || 100);
@@ -363,6 +457,16 @@ export class CoreJobsService {
     if (query.status) conditions.push({ status: this.parseStatus(query.status) });
     if (query.clientId) conditions.push({ clientId: query.clientId });
     if (query.buildingId) conditions.push({ buildingId: query.buildingId });
+    if (query.sectionId) {
+      if (query.sectionId.length > 64) throw new BadRequestException('sectionId must be 64 characters or fewer.');
+      conditions.push({
+        OR: [
+          { leakDetails: { is: { roofSectionId: query.sectionId } } },
+          { roofingPmDetails: { is: { roofSectionId: query.sectionId } } },
+          { hvacPmVisit: { is: { hvacUnitId: query.sectionId } } },
+        ],
+      });
+    }
     if (query.assignedUserId) conditions.push({ assignments: { some: { userId: query.assignedUserId } } });
     if (query.assignment === 'all-team') conditions.push({ isAllTeam: true });
     if (query.assignment === 'assigned') conditions.push({ isAllTeam: false });
